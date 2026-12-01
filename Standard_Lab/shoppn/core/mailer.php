@@ -16,10 +16,14 @@ use PHPMailer\PHPMailer\Exception as MailException;
 $mailConfig = __DIR__ . '/mail_config.php';
 
 if (!is_file($mailConfig)) {
-    $mailConfig = __DIR__ . '/mail_config_example.php';
+    $mailConfig = __DIR__ . '/mail_config.example.php';
 }
 
-require_once $mailConfig;
+/* A missing config must not crash checkout. shop_send_mail() then
+   returns false and the order is still saved. */
+if (is_file($mailConfig)) {
+    require_once $mailConfig;
+}
 
 /**
  * Full URL for a path inside this app, for links inside an email.

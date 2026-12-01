@@ -7,7 +7,6 @@
 require_once __DIR__ . '/../core/core.php';
 require_once __DIR__ . '/../core/paystack.php';
 require_once __DIR__ . '/../controllers/CartController.php';
-require_once __DIR__ . '/../classes/OrderEmail.php';
 
 /* ---------- 1. The callback is a GET redirect from Paystack. ---------- */
 if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
@@ -72,25 +71,52 @@ if ($expectedPesewas < 1) {
 
 $url = 'https://api.paystack.co/transaction/verify/' . rawurlencode($reference);
 
-$curl = curl_init();
+$response  = false;
+$curlError = '';
+$httpCode  = 0;
 
-curl_setopt_array($curl, [
-    CURLOPT_URL            => $url,
-    CURLOPT_RETURNTRANSFER => true,
-    CURLOPT_HTTPHEADER     => [
-        'Authorization: Bearer ' . PAYSTACK_SECRET_KEY,
-        'Accept: application/json',
-        'Cache-Control: no-cache',
-    ],
-    CURLOPT_CONNECTTIMEOUT => 10,
-    CURLOPT_TIMEOUT        => 20,
-]);
+if (function_exists('curl_init')) {
+    $curl = curl_init();
 
-$response  = curl_exec($curl);
-$curlError = curl_error($curl);
-$httpCode  = (int) curl_getinfo($curl, CURLINFO_HTTP_CODE);
+    curl_setopt_array($curl, [
+        CURLOPT_URL            => $url,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_HTTPHEADER     => [
+            'Authorization: Bearer ' . PAYSTACK_SECRET_KEY,
+            'Accept: application/json',
+            'Cache-Control: no-cache',
+        ],
+        CURLOPT_CONNECTTIMEOUT => 10,
+        CURLOPT_TIMEOUT        => 20,
+    ]);
 
-curl_close($curl);
+    $response  = curl_exec($curl);
+    $curlError = curl_error($curl);
+    $httpCode  = (int) curl_getinfo($curl, CURLINFO_HTTP_CODE);
+
+    curl_close($curl);
+} else {
+    $context = stream_context_create([
+        'http' => [
+            'method'        => 'GET',
+            'header'        => "Authorization: Bearer " . PAYSTACK_SECRET_KEY . "\r\n"
+                             . "Accept: application/json\r\n"
+                             . "Cache-Control: no-cache\r\n",
+            'timeout'       => 20,
+            'ignore_errors' => true,
+        ],
+    ]);
+
+    $response = @file_get_contents($url, false, $context);
+
+    if (isset($http_response_header[0]) && preg_match('/\s(\d{3})\s/', $http_response_header[0], $statusMatch)) {
+        $httpCode = (int) $statusMatch[1];
+    }
+
+    if ($response === false) {
+        $curlError = 'Paystack could not be reached.';
+    }
+}
 
 if ($response === false || $curlError !== '') {
     error_log('Paystack verify request failed for ' . $reference . ': ' . $curlError);
@@ -175,7 +201,9 @@ $emailSent = false;
 try {
     $order = $cartController->getOrderById((int) $order_id);
 
-    if (is_array($order)) {
+    if (is_array($order) && is_file(__DIR__ . '/../classes/OrderEmail.php')) {
+        require_once __DIR__ . '/../classes/OrderEmail.php';
+
         $emailSent = OrderEmail::sendConfirmation(
             $order,
             $customerEmail,
