@@ -7,6 +7,7 @@
 require_once __DIR__ . '/../core/core.php';
 require_once __DIR__ . '/../core/paystack.php';
 require_once __DIR__ . '/../controllers/CartController.php';
+require_once __DIR__ . '/../classes/OrderEmail.php';
 
 /* ---------- 1. The callback is a GET redirect from Paystack. ---------- */
 if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
@@ -68,6 +69,7 @@ if ($expectedPesewas < 1) {
 /* ---------- 4. Server-side verification. ----------
    The secret key is sent in an Authorization header, server to server.
    The response is decoded and every field that matters is checked. */
+
 $url = 'https://api.paystack.co/transaction/verify/' . rawurlencode($reference);
 
 $curl = curl_init();
@@ -133,9 +135,10 @@ if ($verifiedCurrency !== PAYSTACK_CURRENCY) {
     redirect('views/payment_failed.php');
 }
 
-/* The most important check after status. A valid payment for GH¢1 must
+/* A valid payment for GH¢1 must
    not buy a GH¢500 cart: compare what Paystack charged (pesewas) with
    what this cart actually costs right now. */
+
 if ($verifiedAmount !== $expectedPesewas) {
     error_log(
         'Paystack amount mismatch for ' . $reference . ': paid ' . $verifiedAmount
@@ -165,6 +168,31 @@ if (!$order_id) {
 $_SESSION['payment_reference'] = $reference;
 $_SESSION['payment_order_id']  = (int) $order_id;
 
-/* ---------- 6. Show the invoice immediately. ---------- */
-$_SESSION['success'] = 'Payment received. Your order has been recorded.';
+/* ---------- 6. Email the receipt. The order is already saved, so a
+                 mail problem must not look like a failed payment. ---------- */
+$emailSent = false;
+
+try {
+    $order = $cartController->getOrderById((int) $order_id);
+
+    if (is_array($order)) {
+        $emailSent = OrderEmail::sendConfirmation(
+            $order,
+            $customerEmail,
+            (string) ($_SESSION['customer_name'] ?? 'Customer'),
+            $reference
+        );
+    }
+} catch (Throwable $e) {
+    error_log('Order confirmation email failed for ' . $reference . ': ' . $e->getMessage());
+}
+
+$_SESSION['order_email_sent'] = $emailSent;
+$_SESSION['order_email_to']   = $customerEmail;
+
+/* ---------- 7. Show the invoice immediately. ---------- */
+$_SESSION['success'] = $emailSent
+    ? 'Payment received. A confirmation email is on its way to ' . $customerEmail . '.'
+    : 'Payment received. Your order is saved, but the confirmation email could not be sent.';
+
 redirect('views/payment_success.php?order_id=' . (int) $order_id);

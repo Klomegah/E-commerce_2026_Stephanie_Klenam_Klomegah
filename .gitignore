@@ -24,6 +24,7 @@ TestResults.xml
 
 db_cred.php
 paystack_cred.php
+mail_config.php
 
 # Runtime logs and uploaded images.
 Standard_Lab/shoppn/error/*.log

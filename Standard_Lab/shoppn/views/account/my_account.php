@@ -25,9 +25,7 @@ require_once __DIR__ . '/../layout/header.php';
 
     <?php require __DIR__ . '/../layout/sidebar.php'; ?>
 
-    <main class="main-content">
-        <h1>My Account</h1>
-
+    <main class="main-content account">
         <?php if ($success !== null): ?>
             <div class="notice"><?= htmlspecialchars($success) ?></div>
         <?php endif; ?>
@@ -36,50 +34,68 @@ require_once __DIR__ . '/../layout/header.php';
             <div class="alert alert-error"><?= htmlspecialchars($error) ?></div>
         <?php endif; ?>
 
-        <?php if ($customer): ?>
-            <table class="detail-table">
-                <tr>
-                    <th>Customer ID</th>
-                    <td><?= (int) $customer['customer_id'] ?></td>
-                </tr>
-                <tr>
-                    <th>Name</th>
-                    <td><?= htmlspecialchars($customer['customer_name']) ?></td>
-                </tr>
-                <tr>
-                    <th>Email</th>
-                    <td><?= htmlspecialchars($customer['customer_email']) ?></td>
-                </tr>
-                <tr>
-                    <th>Country</th>
-                    <td><?= htmlspecialchars($customer['customer_country']) ?></td>
-                </tr>
-                <tr>
-                    <th>City</th>
-                    <td><?= htmlspecialchars($customer['customer_city']) ?></td>
-                </tr>
-                <tr>
-                    <th>Contact</th>
-                    <td><?= htmlspecialchars($customer['customer_contact']) ?></td>
-                </tr>
-                <tr>
-                    <th>Account type</th>
-                    <td><?= is_admin() ? 'Administrator' : 'Customer' ?></td>
-                </tr>
-            </table>
+        <?php if ($customer):
+            $accountName = trim((string) $customer['customer_name']);
+            $initial = $accountName === '' ? '?' : strtoupper(substr($accountName, 0, 1));
+        ?>
+            <header class="account-hero">
+                <span class="account-avatar" aria-hidden="true"><?= htmlspecialchars($initial) ?></span>
+                <div>
+                    <h1><?= htmlspecialchars($accountName !== '' ? $accountName : 'My Account') ?></h1>
+                    <p class="muted">
+                        <?= htmlspecialchars((string) $customer['customer_email']) ?>
+                        · <?= is_admin() ? 'Administrator' : 'Customer' ?>
+                    </p>
+                </div>
+            </header>
 
-            <p>
+            <dl class="account-details">
+                <div>
+                    <dt>Customer ID</dt>
+                    <dd><?= (int) $customer['customer_id'] ?></dd>
+                </div>
+                <div>
+                    <dt>Contact</dt>
+                    <dd><?= htmlspecialchars((string) $customer['customer_contact']) ?></dd>
+                </div>
+                <div>
+                    <dt>City</dt>
+                    <dd><?= htmlspecialchars((string) $customer['customer_city']) ?></dd>
+                </div>
+                <div>
+                    <dt>Country</dt>
+                    <dd><?= htmlspecialchars((string) $customer['customer_country']) ?></dd>
+                </div>
+            </dl>
+
+            <nav class="account-menu" aria-label="Account actions">
                 <?php if (!is_admin()): ?>
-                    <a class="btn" href="<?= BASE_URL ?>views/account/my_orders.php">My Orders</a>
+                    <a href="<?= BASE_URL ?>views/account/my_orders.php">
+                        <strong>My orders</strong>
+                        <span>Invoices and what you have paid</span>
+                    </a>
                 <?php endif; ?>
-                <a class="btn" href="<?= BASE_URL ?>views/account/edit_account.php">Edit details</a>
-                <a class="btn" href="<?= BASE_URL ?>views/account/change_pass.php">Change password</a>
+                <a href="<?= BASE_URL ?>views/account/edit_account.php">
+                    <strong>Edit details</strong>
+                    <span>Name, email, city, and contact</span>
+                </a>
+                <a href="<?= BASE_URL ?>views/account/change_pass.php">
+                    <strong>Change password</strong>
+                    <span>Choose a new password for this account</span>
+                </a>
+                <a href="<?= BASE_URL ?>logout.php">
+                    <strong>Log out</strong>
+                    <span>Leave this account on this device</span>
+                </a>
                 <?php if (!is_admin()): ?>
-                    <a class="btn btn-danger" href="<?= BASE_URL ?>views/account/delete_account.php">Delete account</a>
+                    <a class="account-menu-danger" href="<?= BASE_URL ?>views/account/delete_account.php">
+                        <strong>Delete account</strong>
+                        <span>Remove this account permanently</span>
+                    </a>
                 <?php endif; ?>
-                <a class="btn" href="<?= BASE_URL ?>logout.php">Logout</a>
-            </p>
+            </nav>
         <?php else: ?>
+            <h1>My Account</h1>
             <div class="alert alert-error">Could not load your account details.</div>
         <?php endif; ?>
     </main>

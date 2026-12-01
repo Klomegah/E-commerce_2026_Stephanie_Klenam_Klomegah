@@ -70,7 +70,9 @@ require_once __DIR__ . '/layout/header.php';
 
         <p class="muted">
             You will be redirected to your invoice once Paystack confirms the
-            payment. Your card or mobile-money details are entered inside
+            payment, and we will email a confirmation to
+            <?= htmlspecialchars($customerEmail) ?>.
+            Your card or mobile-money details are entered inside
             Paystack's secure popup, not on this page.
         </p>
 

@@ -13,6 +13,10 @@
 
 require_once __DIR__ . '/core/core.php';
 
+if (is_admin()) {
+    redirect('views/admin/dashboard.php');
+}
+
 $page_title = 'Home';
 
 require_once __DIR__ . '/views/layout/header.php';

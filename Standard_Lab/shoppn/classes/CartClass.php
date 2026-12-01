@@ -383,6 +383,103 @@ class CartClass extends Database
     }
 
 /**
+ * Every order, newest first, with the customer and the amount paid.
+ */
+    public function getAllOrders()
+    {
+        $stmt = $this->conn->prepare(
+            "SELECT orders.order_id,
+                    orders.invoice_no,
+                    orders.order_date,
+                    orders.order_status,
+                    orders.customer_id,
+                    customer.customer_name,
+                    customer.customer_email,
+                    COALESCE(SUM(orderdetails.qty), 0) AS item_count,
+                    COALESCE(SUM(orderdetails.qty * products.product_price), 0) AS order_total
+               FROM orders
+          LEFT JOIN customer     ON customer.customer_id = orders.customer_id
+          LEFT JOIN orderdetails ON orderdetails.order_id = orders.order_id
+          LEFT JOIN products     ON products.product_id = orderdetails.product_id
+           GROUP BY orders.order_id,
+                    orders.invoice_no,
+                    orders.order_date,
+                    orders.order_status,
+                    orders.customer_id,
+                    customer.customer_name,
+                    customer.customer_email
+           ORDER BY orders.order_id DESC"
+        );
+
+        $stmt->execute();
+        $orders = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+        $stmt->close();
+
+        return $orders;
+    }
+
+/**
+ * Name and email for the customer who placed one order.
+ */
+    public function getOrderCustomer($order_id)
+    {
+        $order_id = (int) $order_id;
+
+        if ($order_id < 1) {
+            return null;
+        }
+
+        $stmt = $this->conn->prepare(
+            "SELECT customer.customer_name, customer.customer_email
+               FROM orders
+               JOIN customer ON customer.customer_id = orders.customer_id
+              WHERE orders.order_id = ?
+              LIMIT 1"
+        );
+
+        $stmt->bind_param('i', $order_id);
+        $stmt->execute();
+        $row = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+
+        return $row ?: null;
+    }
+
+/**
+ * Change one order's status. Returns 'updated', 'unchanged', or null
+ * when the order does not exist.
+ */
+    public function updateOrderStatus($order_id, $status)
+    {
+        $order_id = (int) $order_id;
+
+        $stmt = $this->conn->prepare(
+            "SELECT order_status FROM orders WHERE order_id = ? LIMIT 1"
+        );
+        $stmt->bind_param('i', $order_id);
+        $stmt->execute();
+        $row = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+
+        if (!$row) {
+            return null;
+        }
+
+        if ((string) $row['order_status'] === $status) {
+            return 'unchanged';
+        }
+
+        $stmt = $this->conn->prepare(
+            "UPDATE orders SET order_status = ? WHERE order_id = ?"
+        );
+        $stmt->bind_param('si', $status, $order_id);
+        $ok = $stmt->execute();
+        $stmt->close();
+
+        return $ok ? 'updated' : false;
+    }
+
+/**
  * Execute an already prepared and bound statement.
  */
     private function runWrite($stmt)

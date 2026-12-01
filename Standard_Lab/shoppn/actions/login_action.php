@@ -61,6 +61,10 @@ if ($result['success']) {
 
     unset($_SESSION['error']);
 
+    if ((int) $customer['user_role'] === 1) {
+        redirect('views/admin/dashboard.php');
+    }
+
     redirect('index.php');
 }
 

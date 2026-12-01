@@ -3,6 +3,10 @@
 require_once __DIR__ . '/../core/core.php';
 require_once __DIR__ . '/../controllers/ProductController.php';
 
+if (is_admin()) {
+    redirect('views/admin/dashboard.php');
+}
+
 $page_title = 'Search results';
 
 $products = [];

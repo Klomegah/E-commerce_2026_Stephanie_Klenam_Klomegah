@@ -11,6 +11,11 @@
 
 
 
+// Admins use the dashboard, not the shop menu.
+if (is_admin()) {
+    return;
+}
+
 // Names are prefixed with "side" on purpose: this file is require()d into
 // the same scope as the view, so a generic $brand/$categories would
 // overwrite the view's own variables.

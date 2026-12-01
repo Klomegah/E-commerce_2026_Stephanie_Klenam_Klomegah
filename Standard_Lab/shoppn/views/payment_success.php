@@ -7,8 +7,6 @@
 require_once __DIR__ . '/../core/core.php';
 require_once __DIR__ . '/../controllers/CartController.php';
 
-$page_title = 'Payment Received';
-
 if (!is_logged_in()) {
     $_SESSION['error'] = 'Please log in to view your invoice.';
     redirect('views/login.php');
@@ -34,11 +32,28 @@ if (!is_admin() && (int) $order['customer_id'] !== (int) ($_SESSION['customer_id
     redirect('views/cart.php');
 }
 
-/* Read the flash BEFORE the header prints it, the same convention as
-   cart.php: the message belongs in the page body, and it must show once. */
-$success = $_SESSION['success'] ?? null;
-
+/* The receipt banner states the outcome. Drop the flash so the header
+   does not print the same sentence again. */
 unset($_SESSION['success']);
+
+$justPaid  = isset($_SESSION['payment_order_id'])
+    && (int) $_SESSION['payment_order_id'] === $orderId;
+$emailSent = $justPaid && !empty($_SESSION['order_email_sent']);
+$emailTo   = $justPaid ? trim((string) ($_SESSION['order_email_to'] ?? '')) : '';
+
+$isOwner   = !is_admin()
+    && (int) $order['customer_id'] === (int) ($_SESSION['customer_id'] ?? 0);
+$fullName  = $isOwner ? trim((string) ($_SESSION['customer_name'] ?? '')) : '';
+$firstName = $fullName === '' ? '' : strtok($fullName, ' ');
+$firstName = is_string($firstName) && $firstName !== '' ? $firstName : '';
+
+$timestamp   = strtotime((string) $order['order_date']);
+$dateLabel   = $timestamp !== false ? date('j M Y', $timestamp) : (string) $order['order_date'];
+$status      = (string) $order['order_status'];
+$statusLabel = ucfirst(str_replace('_', ' ', $status));
+$statusClass = preg_replace('/[^a-z0-9_-]/', '', strtolower($status));
+
+$page_title = $justPaid ? 'Payment Received' : 'Invoice';
 
 require_once __DIR__ . '/layout/header.php';
 ?>
@@ -47,52 +62,59 @@ require_once __DIR__ . '/layout/header.php';
 
     <?php require __DIR__ . '/layout/sidebar.php'; ?>
 
-    <main class="main-content">
-        <h1>Payment Received</h1>
+    <main class="main-content receipt">
+        <header class="receipt-head">
+            <span class="receipt-mark" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M20 6 9 17l-5-5"/>
+                </svg>
+            </span>
+            <div>
+                <p class="receipt-kicker"><?= $justPaid ? 'Order confirmed' : 'Invoice' ?></p>
+                <h1><?= $justPaid ? 'Payment received' : 'Order #' . (int) $order['order_id'] ?></h1>
+                <p class="receipt-lead">
+                    <?php if ($firstName !== ''): ?>
+                        Thank you, <?= htmlspecialchars($firstName) ?>.
+                    <?php else: ?>
+                        Thank you.
+                    <?php endif; ?>
+                    <?php if ($emailSent && $emailTo !== ''): ?>
+                        A confirmation email is on its way to <?= htmlspecialchars($emailTo) ?>.
+                    <?php elseif ($justPaid): ?>
+                        Your order is saved. The confirmation email could not be sent.
+                    <?php else: ?>
+                        This is the invoice for your order.
+                    <?php endif; ?>
+                </p>
+            </div>
+        </header>
 
-        <?php if ($success !== null): ?>
-            <div class="notice"><?= htmlspecialchars($success) ?></div>
-        <?php endif; ?>
+        <dl class="receipt-facts">
+            <div>
+                <dt>Order</dt>
+                <dd><?= htmlspecialchars((string) $order['order_id']) ?></dd>
+            </div>
+            <div>
+                <dt>Invoice</dt>
+                <dd><?= htmlspecialchars((string) $order['invoice_no']) ?></dd>
+            </div>
+            <div>
+                <dt>Date</dt>
+                <dd><?= htmlspecialchars($dateLabel) ?></dd>
+            </div>
+            <div>
+                <dt>Status</dt>
+                <dd>
+                    <span class="order-status order-status-<?= htmlspecialchars($statusClass) ?>">
+                        <?= htmlspecialchars($statusLabel) ?>
+                    </span>
+                </dd>
+            </div>
+        </dl>
 
-        <p>
-            Thank you for your order. Your invoice is below.
-        </p>
-
-        <h2>Invoice</h2>
-
-        <table class="cart-table">
-            <tbody>
-                <tr>
-                    <th scope="row">Order number</th>
-                    <td><?= htmlspecialchars((string) $order['order_id']) ?></td>
-                </tr>
-                <tr>
-                    <th scope="row">Invoice number</th>
-                    <td><?= htmlspecialchars((string) $order['invoice_no']) ?></td>
-                </tr>
-                <tr>
-                    <th scope="row">Order date</th>
-                    <td><?= htmlspecialchars((string) $order['order_date']) ?></td>
-                </tr>
-                <tr>
-                    <th scope="row">Status</th>
-                    <td><?= htmlspecialchars((string) $order['order_status']) ?></td>
-                </tr>
-            </tbody>
-        </table>
-
-        <h3>Items</h3>
-
-        <table class="cart-table">
-            <thead>
-                <tr>
-                    <th scope="col">Product</th>
-                    <th scope="col" class="cart-col-qty">Quantity</th>
-                    <th scope="col" class="cart-col-price">Unit price</th>
-                    <th scope="col" class="cart-col-price">Subtotal</th>
-                </tr>
-            </thead>
-            <tbody>
+        <section class="receipt-lines" aria-labelledby="receipt-items-title">
+            <h2 id="receipt-items-title">Items</h2>
+            <ul class="receipt-list">
                 <?php
                 $total = 0.0;
 
@@ -102,23 +124,18 @@ require_once __DIR__ . '/layout/header.php';
                     $subtotal = $qty * $price;
                     $total   += $subtotal;
                 ?>
-                    <tr>
-                        <td><?= htmlspecialchars((string) $detail['product_title']) ?></td>
-                        <td class="cart-col-qty"><?= $qty ?></td>
-                        <td class="cart-col-price">GH&cent; <?= number_format($price, 2) ?></td>
-                        <td class="cart-col-price">GH&cent; <?= number_format($subtotal, 2) ?></td>
-                    </tr>
+                    <li>
+                        <span class="receipt-item-name"><?= htmlspecialchars((string) $detail['product_title']) ?></span>
+                        <span class="receipt-item-meta"><?= $qty ?> &times; GH&cent; <?= number_format($price, 2) ?></span>
+                        <span class="receipt-item-sum">GH&cent; <?= number_format($subtotal, 2) ?></span>
+                    </li>
                 <?php endforeach; ?>
-            </tbody>
-            <tfoot>
-                <tr class="cart-subtotal-row">
-                    <th colspan="3" scope="row">Total paid</th>
-                    <td class="cart-col-price">
-                        <strong>GH&cent; <?= number_format($total, 2) ?></strong>
-                    </td>
-                </tr>
-            </tfoot>
-        </table>
+            </ul>
+            <div class="receipt-total">
+                <span>Total paid</span>
+                <strong>GH&cent; <?= number_format($total, 2) ?></strong>
+            </div>
+        </section>
 
         <p class="cart-actions">
             <a class="btn" href="<?= BASE_URL ?>index.php">Continue Shopping</a>

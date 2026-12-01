@@ -71,7 +71,8 @@ require_once __DIR__ . '/layout/header.php';
             </dl>
 
             <p class="muted">
-                Your invoice will be shown immediately after payment.
+                Your invoice will be shown immediately after payment, and a
+                confirmation email will be sent to this address.
             </p>
         </div>
 

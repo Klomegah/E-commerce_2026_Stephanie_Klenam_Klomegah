@@ -86,6 +86,44 @@ class CartController
         return $this->cart->getOrdersByCustomer($customer_id);
     }
 
+/**
+ * Every order, for the admin list.
+ */
+    public function getAllOrders()
+    {
+        return $this->cart->getAllOrders();
+    }
+
+/**
+ * Set an order's status. Allowed values are paid, processing, shipped,
+ * and delivered.
+ */
+    public function updateOrderStatus($order_id, $status)
+    {
+        $order_id = self::asPositiveInt($order_id);
+        $allowed  = ['paid', 'processing', 'shipped', 'delivered'];
+
+        if ($order_id === null || !is_string($status) || !in_array($status, $allowed, true)) {
+            return ['success' => false, 'error' => 'Choose a valid order status.'];
+        }
+
+        $result = $this->cart->updateOrderStatus($order_id, $status);
+
+        if ($result === null) {
+            return ['success' => false, 'error' => 'Order not found.'];
+        }
+
+        if ($result === false) {
+            return ['success' => false, 'error' => 'Could not update the order. Please try again.'];
+        }
+
+        return [
+            'success'  => true,
+            'changed'  => $result === 'updated',
+            'customer' => $this->cart->getOrderCustomer($order_id),
+        ];
+    }
+
 /* ------------------------------------------------------------------ *
  *  Writes - validation happens here, executed by the Model.
  * ------------------------------------------------------------------ */
